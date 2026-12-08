@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path
+        name="voice_audio"
+        path="voice_audio/" />
+    <cache-path
+        name="poc_audio"
+        path="poc_audio/" />
+</paths>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-talksend-cbe5c6c9-b674-4689-9db3-0d208a50db57</string>
+    <string name="recaptcha_site_key" translatable="false">6LcoOy0uAAAAAPy84cqXq15uQJ1WGffjYGacFg_m</string>
+</resources>

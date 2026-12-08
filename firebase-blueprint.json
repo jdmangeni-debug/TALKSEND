@@ -1,0 +1,129 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User preferences, voice engine configuration, and revocable personal voice consent state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Display name shown in TalkSend greeting." },
+        "voiceMode": {
+          "type": "string",
+          "enum": ["NATURAL_AI", "PERSONAL_VOICE"],
+          "description": "Selected voice engine mode."
+        },
+        "selectedVoiceId": { "type": "string", "description": "Identifier of selected AI or personal voice preset." },
+        "speakingSpeed": { "type": "number", "description": "Playback/synthesis speaking speed multiplier (0.5 to 2.0)." },
+        "personalVoiceConsent": { "type": "boolean", "description": "Explicit user consent for personal voice recordings." },
+        "consentUpdatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when consent was granted or revoked." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "voiceMode", "selectedVoiceId", "speakingSpeed", "personalVoiceConsent", "createdAt", "updatedAt"]
+    },
+    "RecentContact": {
+      "title": "RecentContact",
+      "description": "Confirmed messaging recipient synced for quick access on Home.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Confirmed recipient display name." },
+        "phoneNumber": { "type": "string", "description": "Confirmed recipient phone number." },
+        "initials": { "type": "string", "description": "Short avatar initials." },
+        "usageCount": { "type": "integer", "description": "Number of times messaged." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last usage." }
+      },
+      "required": ["userId", "displayName", "phoneNumber", "initials", "usageCount", "createdAt", "updatedAt"]
+    },
+    "VoiceMessageRecord": {
+      "title": "VoiceMessageRecord",
+      "description": "Generated or personally recorded voice message metadata and delivery status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "recipientName": { "type": "string", "description": "Confirmed recipient name." },
+        "recipientPhone": { "type": "string", "description": "Confirmed recipient phone number." },
+        "messageText": { "type": "string", "description": "Transcript or synthesized message text." },
+        "voiceMode": { "type": "string", "enum": ["NATURAL_AI", "PERSONAL_VOICE"], "description": "Voice mode used." },
+        "voiceLabel": { "type": "string", "description": "Human-readable voice label." },
+        "durationMs": { "type": "integer", "description": "Audio duration in milliseconds." },
+        "deliveryStatus": {
+          "type": "string",
+          "enum": ["DRAFT", "CONFIRMED", "DISPATCHED_TO_WHATSAPP"],
+          "description": "Current lifecycle status of the message."
+        },
+        "localFileName": { "type": "string", "description": "App-private filename in filesDir." },
+        "mimeType": { "type": "string", "description": "Audio MIME type used for playback/sharing." },
+        "waveformPeaks": { "type": "array", "description": "Normalized amplitude peaks (up to 64 bars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "recipientName", "recipientPhone", "messageText", "voiceMode", "voiceLabel", "durationMs", "deliveryStatus", "localFileName", "mimeType", "waveformPeaks", "createdAt", "updatedAt"]
+    },
+    "PersonalVoiceProfile": {
+      "title": "PersonalVoiceProfile",
+      "description": "User-authorized personal voice calibration sample or direct voice take metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "label": { "type": "string", "description": "Profile or take label." },
+        "sampleType": { "type": "string", "enum": ["CALIBRATION_PHRASE", "DIRECT_TAKE"], "description": "Type of personal recording." },
+        "transcript": { "type": "string", "description": "Spoken phrase or notes." },
+        "durationMs": { "type": "integer", "description": "Recording duration in milliseconds." },
+        "localFileName": { "type": "string", "description": "Private local audio filename." },
+        "consentGranted": { "type": "boolean", "description": "Must be true at recording time." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "label", "sampleType", "transcript", "durationMs", "localFileName", "consentGranted", "createdAt", "updatedAt"]
+    },
+    "WhatsAppPocRun": {
+      "title": "WhatsAppPocRun",
+      "description": "Empirical test record from the WhatsApp native voice-note OGG/Opus PoC lab.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "variantId": {
+          "type": "string",
+          "enum": ["OGG_OPUS_CODEC_MIME", "OGG_PLAIN_MIME", "M4A_AAC_MIME", "CHOOSER_ANY_AUDIO"],
+          "description": "Intent and container test variant."
+        },
+        "containerFormat": { "type": "string", "description": "Audio container format tested." },
+        "mimeType": { "type": "string", "description": "Exact Android Intent MIME type sent." },
+        "targetPackage": { "type": "string", "description": "Target Android package name or chooser." },
+        "observedOutcome": {
+          "type": "string",
+          "enum": ["PENDING_DEVICE_TEST", "NATIVE_VOICE_BUBBLE", "AUDIO_ATTACHMENT", "UNSUPPORTED_OR_FAILED"],
+          "description": "Empirical result observed by user on real device."
+        },
+        "notes": { "type": "string", "description": "Diagnostic observations from device run." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of test launch." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of result logging." }
+      },
+      "required": ["userId", "variantId", "containerFormat", "mimeType", "targetPackage", "observedOutcome", "notes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User settings and consent state isolated per authenticated user."
+    },
+    "/users/{userId}/recentContacts/{contactId}": {
+      "schema": { "$ref": "#/entities/RecentContact" },
+      "description": "User's confirmed recent messaging contacts."
+    },
+    "/users/{userId}/voiceMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/VoiceMessageRecord" },
+      "description": "User's voice message drafts and dispatch history."
+    },
+    "/users/{userId}/voiceProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/PersonalVoiceProfile" },
+      "description": "User-authorized personal voice recordings metadata."
+    },
+    "/users/{userId}/pocResults/{runId}": {
+      "schema": { "$ref": "#/entities/WhatsAppPocRun" },
+      "description": "WhatsApp native voice-note OGG/Opus PoC evaluation logs."
+    }
+  }
+}

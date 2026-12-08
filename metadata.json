@@ -1,0 +1,6 @@
+{
+  "name": "TalkSend",
+  "description": "Native Android AI voice messaging assistant with Gemini Live conversations, high-thinking command parsing, consent-gated personal voice studio, and a WhatsApp OGG/Opus voice-note PoC tester.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

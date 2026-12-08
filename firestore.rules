@@ -1,0 +1,189 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // Entity Validators
+    function isValidUserSettings(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             data.voiceMode in ['NATURAL_AI', 'PERSONAL_VOICE'] &&
+             data.selectedVoiceId is string && data.selectedVoiceId.size() >= 1 && data.selectedVoiceId.size() <= 60 &&
+             data.speakingSpeed is number && data.speakingSpeed >= 0.5 && data.speakingSpeed <= 2.0 &&
+             data.personalVoiceConsent is bool &&
+             (!('consentUpdatedAt' in data) || data.consentUpdatedAt == null || isValidTimestamp(data.consentUpdatedAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRecentContact(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 1 && data.phoneNumber.size() <= 40 &&
+             data.initials is string && data.initials.size() >= 1 && data.initials.size() <= 4 &&
+             data.usageCount is int && data.usageCount >= 0 && data.usageCount <= 100000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVoiceMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 120 &&
+             data.recipientPhone is string && data.recipientPhone.size() >= 1 && data.recipientPhone.size() <= 40 &&
+             data.messageText is string && data.messageText.size() >= 1 && data.messageText.size() <= 2000 &&
+             data.voiceMode in ['NATURAL_AI', 'PERSONAL_VOICE'] &&
+             data.voiceLabel is string && data.voiceLabel.size() >= 1 && data.voiceLabel.size() <= 80 &&
+             data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 600000 &&
+             data.deliveryStatus in ['DRAFT', 'CONFIRMED', 'DISPATCHED_TO_WHATSAPP'] &&
+             data.localFileName is string && data.localFileName.size() <= 160 &&
+             data.mimeType is string && data.mimeType.size() <= 80 &&
+             data.waveformPeaks is list && data.waveformPeaks.size() <= 64 &&
+             (data.waveformPeaks.size() == 0 || data.waveformPeaks[0] is number) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVoiceProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+             data.sampleType in ['CALIBRATION_PHRASE', 'DIRECT_TAKE'] &&
+             data.transcript is string && data.transcript.size() <= 1000 &&
+             data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 300000 &&
+             data.localFileName is string && data.localFileName.size() >= 1 && data.localFileName.size() <= 160 &&
+             data.consentGranted is bool && data.consentGranted == true &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPocRun(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.variantId in ['OGG_OPUS_CODEC_MIME', 'OGG_PLAIN_MIME', 'WHATSAPP_BUSINESS_OGG', 'M4A_AAC_MIME', 'CHOOSER_ANY_AUDIO'] &&
+             data.containerFormat is string && data.containerFormat.size() >= 1 && data.containerFormat.size() <= 40 &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80 &&
+             data.targetPackage is string && data.targetPackage.size() <= 80 &&
+             data.observedOutcome in ['PENDING_DEVICE_TEST', 'NATIVE_VOICE_BUBBLE', 'AUDIO_ATTACHMENT', 'UNSUPPORTED_OR_FAILED'] &&
+             data.notes is string && data.notes.size() <= 500 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // User Settings Document
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'voiceMode', 'selectedVoiceId', 'speakingSpeed', 'personalVoiceConsent', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'voiceMode', 'selectedVoiceId', 'speakingSpeed', 'personalVoiceConsent', 'consentUpdatedAt', 'createdAt', 'updatedAt']) &&
+                       isValidUserSettings(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserSettings(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'voiceMode', 'selectedVoiceId', 'speakingSpeed', 'personalVoiceConsent', 'consentUpdatedAt', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Recent Contacts
+      match /recentContacts/{contactId} {
+        allow get: if isOwner(userId) && isValidId(contactId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(contactId) &&
+                         incoming().keys().hasAll(['userId', 'displayName', 'phoneNumber', 'initials', 'usageCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'displayName', 'phoneNumber', 'initials', 'usageCount', 'createdAt', 'updatedAt']) &&
+                         isValidRecentContact(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(contactId) &&
+                         isValidRecentContact(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phoneNumber', 'initials', 'usageCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(contactId);
+      }
+
+      // Voice Messages History
+      match /voiceMessages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['userId', 'recipientName', 'recipientPhone', 'messageText', 'voiceMode', 'voiceLabel', 'durationMs', 'deliveryStatus', 'localFileName', 'mimeType', 'waveformPeaks', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'recipientName', 'recipientPhone', 'messageText', 'voiceMode', 'voiceLabel', 'durationMs', 'deliveryStatus', 'localFileName', 'mimeType', 'waveformPeaks', 'createdAt', 'updatedAt']) &&
+                         isValidVoiceMessage(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         isValidVoiceMessage(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['recipientName', 'recipientPhone', 'messageText', 'voiceMode', 'voiceLabel', 'durationMs', 'deliveryStatus', 'localFileName', 'mimeType', 'waveformPeaks', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      // Consent-Gated Personal Voice Profiles & Direct Takes
+      match /voiceProfiles/{profileId} {
+        allow get: if isOwner(userId) && isValidId(profileId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(profileId) &&
+                         incoming().keys().hasAll(['userId', 'label', 'sampleType', 'transcript', 'durationMs', 'localFileName', 'consentGranted', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'label', 'sampleType', 'transcript', 'durationMs', 'localFileName', 'consentGranted', 'createdAt', 'updatedAt']) &&
+                         isValidVoiceProfile(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(profileId) &&
+                         isValidVoiceProfile(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['label', 'transcript', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(profileId);
+      }
+
+      // WhatsApp Native Voice-Note PoC Test Runs
+      match /pocResults/{runId} {
+        allow get: if isOwner(userId) && isValidId(runId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(runId) &&
+                         incoming().keys().hasAll(['userId', 'variantId', 'containerFormat', 'mimeType', 'targetPackage', 'observedOutcome', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'variantId', 'containerFormat', 'mimeType', 'targetPackage', 'observedOutcome', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidPocRun(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(runId) &&
+                         isValidPocRun(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['observedOutcome', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(runId);
+      }
+    }
+  }
+}
